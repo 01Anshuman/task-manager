@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Task Manager</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ffffff; --bg2: #f5f5f3; --bg3: #efefec;
+    --text: #1a1a18; --text2: #6b6b67; --text3: #9b9b97;
+    --border: rgba(0,0,0,0.12); --border2: rgba(0,0,0,0.2);
+    --radius: 8px; --radius-lg: 12px; --green: #1D9E75;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1e1c; --bg2: #2a2a28; --bg3: #333330;
+      --text: #f0f0ec; --text2: #a0a09c; --text3: #6b6b67;
+      --border: rgba(255,255,255,0.1); --border2: rgba(255,255,255,0.2);
+    }
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg3); min-height: 100vh; color: var(--text); }
+
+  /* ── Auth screen ── */
+  #auth-screen { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 1rem; }
+  .auth-card { background: var(--bg); border: 0.5px solid var(--border2); border-radius: var(--radius-lg); padding: 2rem; width: 100%; max-width: 360px; }
+  .auth-card h2 { font-size: 20px; font-weight: 500; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 8px; }
+  .auth-card input { width: 100%; margin-bottom: 10px; }
+  .auth-card button.primary { width: 100%; background: var(--green); color: #fff; border-color: var(--green); justify-content: center; margin-top: 4px; }
+  .auth-card button.primary:hover { background: #0F6E56; }
+  .auth-toggle { font-size: 13px; color: var(--text2); margin-top: 14px; text-align: center; }
+  .auth-toggle a { color: var(--green); cursor: pointer; text-decoration: none; }
+  .auth-err { font-size: 13px; color: #A32D2D; margin-top: 8px; min-height: 18px; }
+
+  /* ── App screen ── */
+  #app-screen { display: none; padding: 2rem 1rem; }
+  .container { max-width: 680px; margin: 0 auto; }
+  .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; }
+  .header-left { display: flex; align-items: center; gap: 10px; }
+  .header-left span { font-size: 20px; font-weight: 500; }
+  .header-right { display: flex; align-items: center; gap: 10px; }
+  .user-badge { font-size: 13px; color: var(--text2); }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 1.5rem; }
+  .stat { background: var(--bg2); border-radius: var(--radius); padding: 12px 14px; }
+  .stat-label { font-size: 12px; color: var(--text2); margin-bottom: 4px; }
+  .stat-val { font-size: 22px; font-weight: 500; }
+  .streak-val { color: #BA7517; }
+  .add-row { display: flex; gap: 8px; margin-bottom: 1.5rem; flex-wrap: wrap; }
+  input[type=text], select, input[type=date], input[type=password] {
+    background: var(--bg); border: 0.5px solid var(--border2); border-radius: var(--radius);
+    color: var(--text); padding: 0 12px; height: 36px; font-size: 14px; outline: none; transition: border-color 0.15s;
+  }
+  input[type=text]:focus, select:focus, input[type=date]:focus, input[type=password]:focus { border-color: var(--green); }
+  input[type=text] { flex: 1; min-width: 160px; }
+  select { width: 110px; cursor: pointer; }
+  input[type=date] { width: 150px; }
+  button {
+    background: var(--bg); border: 0.5px solid var(--border2); border-radius: var(--radius);
+    color: var(--text); padding: 0 14px; height: 36px; font-size: 14px; cursor: pointer;
+    display: flex; align-items: center; gap: 6px; transition: background 0.15s;
+  }
+  button:hover { background: var(--bg2); }
+  button:active { transform: scale(0.98); }
+  .filter-row { display: flex; gap: 8px; margin-bottom: 1rem; flex-wrap: wrap; align-items: center; }
+  .filter-row label { font-size: 13px; color: var(--text2); }
+  .filter-row select { width: 130px; font-size: 13px; }
+  .task-list { display: flex; flex-direction: column; gap: 8px; }
+  .task-card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 12px 14px; display: flex; align-items: center; gap: 12px; transition: opacity 0.2s; }
+  .task-card.done { opacity: 0.55; }
+  .task-card.done .task-title { text-decoration: line-through; color: var(--text2); }
+  .cb { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--border2); cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: transparent; transition: background 0.15s, border-color 0.15s; }
+  .cb.checked { background: var(--green); border-color: var(--green); }
+  .task-body { flex: 1; min-width: 0; }
+  .task-title { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .task-meta { display: flex; gap: 8px; align-items: center; margin-top: 3px; }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 500; }
+  .high { background: #FCEBEB; color: #A32D2D; }
+  .medium { background: #FAEEDA; color: #854F0B; }
+  .low { background: #EAF3DE; color: #3B6D11; }
+  .due { font-size: 11px; color: var(--text2); }
+  .due.overdue { color: #A32D2D; }
+  .del-btn { background: none; border: none; cursor: pointer; color: var(--text2); font-size: 18px; padding: 0 4px; border-radius: 4px; height: auto; }
+  .del-btn:hover { color: #E24B4A; background: var(--bg2); }
+  .empty { text-align: center; color: var(--text2); font-size: 14px; padding: 2.5rem 0; }
+  @media (max-width: 480px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    input[type=date], select { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Auth Screen -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <h2><i class="ti ti-checkbox" style="color:var(--green)"></i> <span id="auth-title">Sign in</span></h2>
+    <input type="text" id="auth-user" placeholder="Username" />
+    <input type="password" id="auth-pass" placeholder="Password" />
+    <button class="primary" onclick="submitAuth()">Continue</button>
+    <div class="auth-err" id="auth-err"></div>
+    <div class="auth-toggle" id="auth-toggle">
+      No account? <a onclick="toggleMode()">Register</a>
+    </div>
+  </div>
+</div>
+
+<!-- App Screen -->
+<div id="app-screen">
+  <div class="container">
+    <div class="header">
+      <div class="header-left">
+        <i class="ti ti-checkbox" style="font-size:22px;color:var(--green)"></i>
+        <span>Task Manager</span>
+      </div>
+      <div class="header-right">
+        <span class="user-badge" id="user-badge"></span>
+        <button onclick="doLogout()"><i class="ti ti-logout"></i> Logout</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="stat-label">Streak</div><div class="stat-val streak-val" id="s-streak">— 🔥</div></div>
+      <div class="stat"><div class="stat-label">Today</div><div class="stat-val" id="s-today">—</div></div>
+      <div class="stat"><div class="stat-label">This week</div><div class="stat-val" id="s-week">—</div></div>
+      <div class="stat"><div class="stat-label">All time</div><div class="stat-val" id="s-total">—</div></div>
+    </div>
+
+    <div class="add-row">
+      <input type="text" id="task-input" placeholder="Add a new task..." maxlength="80" />
+      <select id="prio-select">
+        <option value="high">High</option>
+        <option value="medium" selected>Medium</option>
+        <option value="low">Low</option>
+      </select>
+      <input type="date" id="due-input" />
+      <button onclick="addTask()"><i class="ti ti-plus"></i> Add</button>
+    </div>
+
+    <div class="filter-row">
+      <label>Filter:</label>
+      <select id="filter-status" onchange="render()">
+        <option value="all">All tasks</option>
+        <option value="active">Active</option>
+        <option value="done">Completed</option>
+      </select>
+      <select id="filter-prio" onchange="render()">
+        <option value="all">All priorities</option>
+        <option value="high">High</option>
+        <option value="medium">Medium</option>
+        <option value="low">Low</option>
+      </select>
+    </div>
+
+    <div class="task-list" id="task-list"></div>
+  </div>
+</div>
+
+<script>
+let tasks = [];
+let authMode = 'login';
+
+const api = async (url, method='GET', body=null) => {
+  const opts = { method, headers: { 'Content-Type': 'application/json' }, credentials: 'include' };
+  if (body) opts.body = JSON.stringify(body);
+  const r = await fetch(url, opts);
+  return { ok: r.ok, status: r.status, data: await r.json() };
+};
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+// ── Auth ──────────────────────────────────────────────────
+function toggleMode() {
+  authMode = authMode === 'login' ? 'register' : 'login';
+  document.getElementById('auth-title').textContent = authMode === 'login' ? 'Sign in' : 'Register';
+  document.getElementById('auth-toggle').innerHTML = authMode === 'login'
+    ? 'No account? <a onclick="toggleMode()">Register</a>'
+    : 'Have an account? <a onclick="toggleMode()">Sign in</a>';
+  document.getElementById('auth-err').textContent = '';
+}
+
+async function submitAuth() {
+  const username = document.getElementById('auth-user').value.trim();
+  const password = document.getElementById('auth-pass').value;
+  if (!username || !password) { document.getElementById('auth-err').textContent = 'Fill in both fields.'; return; }
+  const ep = authMode === 'login' ? '/login' : '/register';
+  const { ok, data } = await api(ep, 'POST', { username, password });
+  if (!ok) { document.getElementById('auth-err').textContent = data.error || 'Something went wrong.'; return; }
+  showApp(data.username);
+}
+
+async function doLogout() {
+  await api('/logout', 'POST');
+  document.getElementById('app-screen').style.display = 'none';
+  document.getElementById('auth-screen').style.display = 'flex';
+  document.getElementById('auth-user').value = '';
+  document.getElementById('auth-pass').value = '';
+}
+
+function showApp(username) {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app-screen').style.display = 'block';
+  document.getElementById('user-badge').textContent = '@' + username;
+  loadTasks();
+}
+
+// ── Tasks ─────────────────────────────────────────────────
+async function loadTasks() {
+  const { ok, data } = await api('/api/tasks');
+  if (!ok) return;
+  tasks = data;
+  render();
+  loadStreak();
+}
+
+async function loadStreak() {
+  const { ok, data } = await api('/api/streak');
+  if (!ok) return;
+  document.getElementById('s-streak').textContent = data.streak + ' 🔥';
+  document.getElementById('s-today').textContent = data.today_done + ' / ' + data.today_total;
+  document.getElementById('s-week').textContent = data.week_done;
+  document.getElementById('s-total').textContent = data.total_done;
+}
+
+async function addTask() {
+  const inp = document.getElementById('task-input');
+  const title = inp.value.trim();
+  if (!title) return;
+  const { ok, data } = await api('/api/tasks', 'POST', {
+    title, priority: document.getElementById('prio-select').value,
+    due: document.getElementById('due-input').value || null
+  });
+  if (!ok) return;
+  tasks.push(data);
+  inp.value = '';
+  render();
+  loadStreak();
+}
+
+async function toggle(id) {
+  const t = tasks.find(t => t.id === id);
+  if (!t) return;
+  const { ok, data } = await api('/api/tasks/' + id, 'PATCH', { done: !t.done });
+  if (!ok) return;
+  Object.assign(t, data);
+  render();
+  loadStreak();
+}
+
+async function deleteTask(id) {
+  const { ok } = await api('/api/tasks/' + id, 'DELETE');
+  if (!ok) return;
+  tasks = tasks.filter(t => t.id !== id);
+  render();
+  loadStreak();
+}
+
+function render() {
+  const fStatus = document.getElementById('filter-status').value;
+  const fPrio   = document.getElementById('filter-prio').value;
+  let visible = tasks.filter(t => {
+    if (fStatus === 'active' && t.done) return false;
+    if (fStatus === 'done' && !t.done) return false;
+    if (fPrio !== 'all' && t.priority !== fPrio) return false;
+    return true;
+  });
+  visible.sort((a, b) => {
+    if (a.done !== b.done) return a.done ? 1 : -1;
+    const po = { high: 0, medium: 1, low: 2 };
+    return po[a.priority] - po[b.priority];
+  });
+
+  const list = document.getElementById('task-list');
+  if (!visible.length) {
+    list.innerHTML = '<div class="empty"><i class="ti ti-mood-smile" style="font-size:24px;display:block;margin-bottom:8px"></i>No tasks here. Add one above!</div>';
+    return;
+  }
+  list.innerHTML = visible.map(t => {
+    const overdue = t.due && !t.done && t.due < today();
+    return `<div class="task-card ${t.done ? 'done' : ''}">
+      <div class="cb ${t.done ? 'checked' : ''}" onclick="toggle(${t.id})" role="checkbox" aria-checked="${t.done}">
+        ${t.done ? '<i class="ti ti-check" style="font-size:13px;color:#fff"></i>' : ''}
+      </div>
+      <div class="task-body">
+        <div class="task-title">${t.title}</div>
+        <div class="task-meta">
+          <span class="badge ${t.priority}">${t.priority}</span>
+          ${t.due ? `<span class="due ${overdue ? 'overdue' : ''}"><i class="ti ti-calendar" style="font-size:12px;vertical-align:-1px"></i> ${t.due}</span>` : ''}
+          ${t.done ? `<span class="due"><i class="ti ti-check" style="font-size:12px;vertical-align:-1px"></i> done</span>` : ''}
+        </div>
+      </div>
+      <button class="del-btn" onclick="deleteTask(${t.id})" aria-label="Delete"><i class="ti ti-trash"></i></button>
+    </div>`;
+  }).join('');
+}
+
+document.getElementById('task-input').addEventListener('keydown', e => { if (e.key === 'Enter') addTask(); });
+
+// ── Init ──────────────────────────────────────────────────
+(async () => {
+  const { ok, data } = await api('/me');
+  if (ok && data.username) showApp(data.username);
+})();
+</script>
+</body>
+</html>
