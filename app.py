@@ -7,8 +7,15 @@ import os
 
 app = Flask(__name__, static_folder='static')
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'dev-secret-change-in-prod')
-app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL', 'sqlite:///tasks.db')
+
+# Railway provides DATABASE_URL with 'postgres://' but SQLAlchemy requires 'postgresql://'
+_db_url = os.environ.get('DATABASE_URL', 'sqlite:///tasks.db')
+if _db_url.startswith('postgres://'):
+    _db_url = _db_url.replace('postgres://', 'postgresql://', 1)
+app.config['SQLALCHEMY_DATABASE_URI'] = _db_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['SESSION_COOKIE_SECURE'] = os.environ.get('DATABASE_URL') is not None  # True in prod
 
 db = SQLAlchemy(app)
 login_manager = LoginManager(app)
@@ -157,7 +164,9 @@ def t_to_dict(t):
         'due': t.due, 'done': t.done, 'done_date': t.done_date, 'created': t.created
     }
 
+# Create tables on startup (works for both gunicorn and direct run)
+with app.app_context():
+    db.create_all()
+
 if __name__ == '__main__':
-    with app.app_context():
-        db.create_all()
     app.run(debug=True)
